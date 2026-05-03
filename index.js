@@ -1,5 +1,7 @@
 import http from "node:http";
 import path from "node:path";
+import { fileURLToPath } from "url";
+import { dirname, join } from "path";
 
 import express from "express";
 import { Server } from "socket.io";
@@ -7,6 +9,9 @@ import { Server } from "socket.io";
 import { publisher, subscriber, redis } from "./redis-connection.js";
 
 import dotenv from "dotenv/config";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 const CHECKBOX_SIZE = 1000000;
 const CHECKBOX_STATE_KEY = "checkbox-state";
@@ -157,7 +162,7 @@ async function main() {
     });
   });
 
-  app.use(express.static(path.resolve("./public")));
+  app.use(express.static(join(__dirname, "public")));
 
   app.get("/health", (req, res) => {
     res.json({ message: "I am healthy, I eat green beans" });
