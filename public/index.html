@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>1 Million Checkboxes - Checkers vs Uncheckers</title>
+    <style>
+      :root {
+        --bg: #0a0a0f;
+        --surface: #13131a;
+        --border: #2a2a3a;
+        --text: #e4e4e7;
+        --muted: #71717a;
+        --accent: #3b82f6;
+        --accent-glow: rgba(59, 130, 246, 0.3);
+        --checker: #22c55e;
+        --checker-glow: rgba(34, 197, 94, 0.3);
+        --unchecker: #ef4444;
+        --unchecker-glow: rgba(239, 68, 68, 0.3);
+        --checkbox-size: 1.5rem;
+        --gap: 0.5rem;
+        --columns: 50;
+        --row-height: 42px;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html, body {
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+
+      body {
+        display: flex;
+        flex-direction: column;
+        padding: 1.5rem;
+        gap: 1rem;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1rem 1.5rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+      }
+
+      h1 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+
+      .stats {
+        display: flex;
+        gap: 1.5rem;
+        font-size: 0.875rem;
+        color: var(--muted);
+      }
+
+      .stats span {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .stats .value {
+        color: var(--accent);
+        font-weight: 500;
+      }
+
+      .role-badge {
+        padding: 0.25rem 0.75rem;
+        border-radius: 100px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .role-badge.checker {
+        background: var(--checker-glow);
+        color: var(--checker);
+        border: 1px solid var(--checker);
+      }
+
+      .role-badge.unchecker {
+        background: var(--unchecker-glow);
+        color: var(--unchecker);
+        border: 1px solid var(--unchecker);
+      }
+
+      /* Role Selection Modal */
+      #role-modal {
+        position: fixed;
+        inset: 0;
+        background: rgba(10, 10, 15, 0.95);
+        backdrop-filter: blur(8px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        transition: opacity 0.3s ease, visibility 0.3s ease;
+      }
+
+      #role-modal.hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .role-modal-content {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 2.5rem;
+        max-width: 480px;
+        width: 90%;
+        text-align: center;
+      }
+
+      .role-modal-content h2 {
+        font-size: 1.75rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .role-modal-content p {
+        color: var(--muted);
+        margin-bottom: 2rem;
+      }
+
+      .role-buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+
+      .role-btn {
+        padding: 1.5rem 1rem;
+        border: 2px solid var(--border);
+        border-radius: 12px;
+        background: transparent;
+        color: var(--text);
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      .role-btn:hover {
+        transform: translateY(-2px);
+      }
+
+      .role-btn.checker-btn:hover,
+      .role-btn.checker-btn.selected {
+        border-color: var(--checker);
+        background: var(--checker-glow);
+        box-shadow: 0 0 20px var(--checker-glow);
+      }
+
+      .role-btn.unchecker-btn:hover,
+      .role-btn.unchecker-btn.selected {
+        border-color: var(--unchecker);
+        background: var(--unchecker-glow);
+        box-shadow: 0 0 20px var(--unchecker-glow);
+      }
+
+      .role-btn .icon {
+        font-size: 2rem;
+      }
+
+      .role-btn .label {
+        font-size: 1.125rem;
+        font-weight: 600;
+      }
+
+      .role-btn .count {
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+
+      .role-confirm {
+        margin-top: 1.5rem;
+        padding: 0.875rem 2rem;
+        border: none;
+        border-radius: 8px;
+        background: var(--accent);
+        color: white;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        width: 100%;
+      }
+
+      .role-confirm:hover:not(:disabled) {
+        background: #2563eb;
+        transform: translateY(-1px);
+      }
+
+      .role-confirm:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      /* Main container */
+      #scroll-container {
+        flex: 1;
+        overflow-y: auto;
+        overflow-x: hidden;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        position: relative;
+        min-height: 400px;
+      }
+
+      #total-height-spacer {
+        position: relative;
+        width: 100%;
+        pointer-events: none;
+      }
+
+      #checkboxes-viewport {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        display: grid;
+        grid-template-columns: repeat(var(--columns), var(--checkbox-size));
+        gap: var(--gap);
+        padding: 1rem;
+        width: 100%;
+      }
+
+      #checkboxes-viewport input[type="checkbox"] {
+        appearance: none;
+        width: var(--checkbox-size);
+        height: var(--checkbox-size);
+        border: 2px solid var(--border);
+        border-radius: 6px;
+        background: transparent;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+
+      #checkboxes-viewport input[type="checkbox"]:hover {
+        border-color: var(--accent);
+        box-shadow: 0 0 12px var(--accent-glow);
+      }
+
+      #checkboxes-viewport input[type="checkbox"]:checked {
+        background: var(--accent);
+        border-color: var(--accent);
+        box-shadow: 0 0 16px var(--accent-glow);
+      }
+
+      #checkboxes-viewport input[type="checkbox"]:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      /* Disabled state for wrong role */
+      #checkboxes-viewport input[type="checkbox"].disabled-for-role {
+        opacity: 0.3;
+        cursor: not-allowed;
+      }
+
+      #checkboxes-viewport input[type="checkbox"].disabled-for-role:hover {
+        border-color: var(--border);
+        box-shadow: none;
+      }
+
+      #loading {
+        position: fixed;
+        bottom: 2rem;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        padding: 0.75rem 1.5rem;
+        border-radius: 100px;
+        font-size: 0.875rem;
+        color: var(--muted);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s;
+      }
+
+      #loading.visible {
+        opacity: 1;
+      }
+
+      #toast-container {
+        position: fixed;
+        top: 1.5rem;
+        right: 1.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        z-index: 999;
+      }
+
+      .toast {
+        padding: 0.875rem 1.25rem;
+        border-radius: 8px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text);
+        font-size: 0.875rem;
+        animation: slideIn 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+        max-width: 320px;
+      }
+
+      .toast.error {
+        border-color: var(--unchecker);
+        background: rgba(239, 68, 68, 0.1);
+      }
+
+      @keyframes slideIn {
+        from { transform: translateX(100%); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
+      }
+
+      @keyframes fadeOut {
+        to { opacity: 0; transform: translateX(100%); }
+      }
+
+      #scroll-container::-webkit-scrollbar {
+        width: 8px;
+      }
+
+      #scroll-container::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      #scroll-container::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 4px;
+      }
+
+      #scroll-container::-webkit-scrollbar-thumb:hover {
+        background: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="role-modal">
+      <div class="role-modal-content">
+        <h2>Choose Your Side</h2>
+        <p>Pick a role to join the battle. Your mission depends on your choice.</p>
+        <div class="role-buttons">
+          <button class="role-btn checker-btn" data-role="checker">
+            <span class="icon">✅</span>
+            <span class="label">Checker</span>
+            <span class="count" id="checker-count">0 players</span>
+          </button>
+          <button class="role-btn unchecker-btn" data-role="unchecker">
+            <span class="icon">❌</span>
+            <span class="label">Unchecker</span>
+            <span class="count" id="unchecker-count">0 players</span>
+          </button>
+        </div>
+        <button class="role-confirm" id="confirm-role" disabled>Confirm Selection</button>
+      </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <header>
+      <div style="display: flex; align-items: center; gap: 1rem;">
+        <h1>One Million Checkboxes</h1>
+        <span id="my-role-badge" class="role-badge" style="display: none;"></span>
+      </div>
+      <div class="stats">
+        <span>
+          Checkers: <span class="value" id="checker-stat">0</span>
+        </span>
+        <span>
+          Uncheckers: <span class="value" id="unchecker-stat">0</span>
+        </span>
+        <!-- <span>
+          Position: <span class="value" id="position-text">Loading...</span>
+        </span> -->
+        <!-- <span>
+          Rendered: <span class="value" id="rendered-text">0</span>
+        </span> -->
+        <span>
+          Total checkboxes: <span class="value" id="total-text">0</span>
+        </span>
+      </div>
+    </header>
+
+    <div id="scroll-container">
+      <div id="total-height-spacer"></div>
+      <div id="checkboxes-viewport"></div>
+    </div>
+
+    <div id="loading">Loading...</div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      const TOTAL_CHECKBOXES = 1000000;
+      const DEFAULT_COLUMNS = 50;
+      const CHUNK_FETCH_SIZE = 5000;
+      const ROW_HEIGHT_PX = 42;
+      const BUFFER_ROWS = 10;
+
+      const cache = new Map();
+      const renderedCheckboxes = new Map();
+      let lastStartRow = -1;
+      let lastEndRow = -1;
+      let lastColumns = DEFAULT_COLUMNS;
+      let columns = DEFAULT_COLUMNS;
+      let totalRows = 0;
+      let initialDataLoaded = false;
+      let myRole = null;
+      let selectedRole = null;
+
+      const scrollContainer = document.getElementById('scroll-container');
+      const spacer = document.getElementById('total-height-spacer');
+      const viewport = document.getElementById('checkboxes-viewport');
+      const positionText = document.getElementById('position-text');
+      const renderedText = document.getElementById('rendered-text');
+      const totalText = document.getElementById('total-text');
+      const loading = document.getElementById('loading');
+      const roleModal = document.getElementById('role-modal');
+      const roleButtons = document.querySelectorAll('.role-btn');
+      const confirmRoleBtn = document.getElementById('confirm-role');
+      const myRoleBadge = document.getElementById('my-role-badge');
+      const checkerCountEl = document.getElementById('checker-count');
+      const uncheckerCountEl = document.getElementById('unchecker-count');
+      const checkerStatEl = document.getElementById('checker-stat');
+      const uncheckerStatEl = document.getElementById('unchecker-stat');
+      const toastContainer = document.getElementById('toast-container');
+
+      // ============ Role Selection UI ============
+      roleButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          roleButtons.forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          selectedRole = btn.dataset.role;
+          confirmRoleBtn.disabled = false;
+        });
+      });
+
+      confirmRoleBtn.addEventListener('click', () => {
+        if (!selectedRole) return;
+        
+        socket.emit('client:role:select', selectedRole, (response) => {
+          if (response.success) {
+            myRole = response.role;
+            roleModal.classList.add('hidden');
+            updateRoleUI();
+            renderCheckboxes(lastStartRow, lastEndRow);
+          } else {
+            showToast(response.error || 'Failed to select role', 'error');
+          }
+        });
+      });
+
+      function updateRoleUI() {
+        if (!myRole) return;
+        myRoleBadge.style.display = 'inline-block';
+        myRoleBadge.textContent = myRole;
+        myRoleBadge.className = `role-badge ${myRole}`;
+      }
+
+      function updateRoleCounts(counts) {
+        checkerCountEl.textContent = `${counts.checker} players`;
+        uncheckerCountEl.textContent = `${counts.unchecker} players`;
+        checkerStatEl.textContent = counts.checker;
+        uncheckerStatEl.textContent = counts.unchecker;
+      }
+
+      function showToast(message, type = 'error') {
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        toast.textContent = message;
+        toastContainer.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+      }
+
+      // ============ Dimensions ============
+      function getNumberValue(value) {
+        return parseFloat(value) || 0;
+      }
+
+      function getCssPixels(value) {
+        const rootFontSize = getNumberValue(getComputedStyle(document.documentElement).fontSize);
+        const number = getNumberValue(value);
+        return value.trim().endsWith('rem') ? number * rootFontSize : number;
+      }
+
+      function updateColumns() {
+        const rootStyles = getComputedStyle(document.documentElement);
+        const checkboxSize = getCssPixels(rootStyles.getPropertyValue('--checkbox-size'));
+        const gap = getCssPixels(rootStyles.getPropertyValue('--gap'));
+        const viewportStyles = getComputedStyle(viewport);
+        const paddingLeft = getNumberValue(viewportStyles.paddingLeft);
+        const paddingRight = getNumberValue(viewportStyles.paddingRight);
+        const availableWidth = scrollContainer.clientWidth - paddingLeft - paddingRight;
+
+        columns = Math.max(1, Math.min(DEFAULT_COLUMNS, Math.floor((availableWidth + gap) / (checkboxSize + gap))));
+        document.documentElement.style.setProperty('--columns', columns);
+        return columns;
+      }
+
+      function updateLayout() {
+        updateColumns();
+        totalRows = Math.ceil(TOTAL_CHECKBOXES / columns);
+        spacer.style.height = `${totalRows * ROW_HEIGHT_PX}px`;
+      }
+
+      // ============ Socket.io ============
+      const socket = io();
+
+      socket.on('connect', async () => {
+        // Re-fetch counts on reconnect to stay in sync
+        try {
+          const counts = await fetchRoleCounts();
+          updateRoleCounts(counts);
+        } catch (e) {
+          console.error('Failed to fetch role counts on connect:', e);
+        }
+      });
+
+      socket.on('server:checkbox:change', ({ index, checked }) => {
+        const chunkStart = Math.floor(index / CHUNK_FETCH_SIZE) * CHUNK_FETCH_SIZE;
+        let chunk = cache.get(chunkStart);
+        if (!chunk) {
+          chunk = new Array(CHUNK_FETCH_SIZE).fill(false);
+          cache.set(chunkStart, chunk);
+        }
+        const offset = index - chunkStart;
+        if (offset >= 0 && offset < CHUNK_FETCH_SIZE) {
+          chunk[offset] = checked;
+        }
+
+        const el = renderedCheckboxes.get(index);
+        if (el) {
+          el.checked = checked;
+          // BUG FIX: Re-evaluate disabled state when remote state changes
+          if (myRole) {
+            const isActionable =
+              (myRole === 'checker' && !checked) ||
+              (myRole === 'unchecker' && checked);
+            el.classList.toggle('disabled-for-role', !isActionable);
+          }
+        }
+      });
+
+      socket.on('server:role:counts', (counts) => {
+        updateRoleCounts(counts);
+      });
+
+      socket.on('server:error', ({ message }) => {
+        showToast(message, 'error');
+      });
+
+      // ============ API ============
+      async function fetchCheckboxRange(start, count) {
+        const res = await fetch(`/checkboxes/range?start=${start}&count=${count}`);
+        return res.json();
+      }
+
+      async function fetchRoleCounts() {
+        const res = await fetch('/roles/counts');
+        return res.json();
+      }
+
+      // ============ Chunk Management ============
+      function getChunkStartForIndex(index) {
+        return Math.floor(index / CHUNK_FETCH_SIZE) * CHUNK_FETCH_SIZE;
+      }
+
+      async function loadChunk(startIndex) {
+        if (cache.has(startIndex)) return;
+        showLoading(true);
+        try {
+          const data = await fetchCheckboxRange(startIndex, CHUNK_FETCH_SIZE);
+          cache.set(startIndex, data.checkboxes);
+        } catch (err) {
+          console.error('Failed to load chunk:', err);
+        }
+        showLoading(false);
+      }
+
+      function getCheckboxState(index) {
+        const chunkStart = getChunkStartForIndex(index);
+        const chunk = cache.get(chunkStart);
+        if (!chunk) return false;
+        const offset = index - chunkStart;
+        return chunk[offset] ?? false;
+      }
+
+      // ============ Rendering ============
+      function renderCheckboxes(startRow, endRow) {
+        const startIndex = startRow * columns;
+        const endIndex = Math.min((endRow + 1) * columns - 1, TOTAL_CHECKBOXES - 1);
+
+        viewport.innerHTML = '';
+        renderedCheckboxes.clear();
+
+        for (let i = startIndex; i <= endIndex; i++) {
+          const checked = getCheckboxState(i);
+          const checkbox = createCheckbox(i, checked);
+          viewport.appendChild(checkbox);
+          renderedCheckboxes.set(i, checkbox);
+        }
+
+        viewport.style.top = `${startRow * ROW_HEIGHT_PX}px`;
+        renderedText.textContent = renderedCheckboxes.size.toLocaleString();
+      }
+
+      function createCheckbox(index, checked) {
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = checked;
+        input.title = `Checkbox #${index.toLocaleString()}`;
+
+        const isActionable =
+          !myRole ||
+          (myRole === 'checker' && !checked) ||
+          (myRole === 'unchecker' && checked);
+
+        if (myRole && !isActionable) {
+          input.classList.add('disabled-for-role');
+        }
+
+        input.addEventListener('change', () => {
+          if (!myRole) {
+            input.checked = checked;
+            showToast('You must select a role first!', 'error');
+            return;
+          }
+
+          const newChecked = input.checked;
+
+          if (myRole === 'checker' && !newChecked) {
+            input.checked = true;
+            showToast('Checkers can only check boxes!', 'error');
+            return;
+          }
+
+          if (myRole === 'unchecker' && newChecked) {
+            input.checked = false;
+            showToast('Uncheckers can only uncheck boxes!', 'error');
+            return;
+          }
+
+          socket.emit('client:checkbox:change', { index, checked: newChecked });
+        });
+
+        return input;
+      }
+
+      // ============ Scroll Handler ============
+      let scrollRAF = null;
+
+      function onScroll() {
+        if (scrollRAF) return;
+        scrollRAF = requestAnimationFrame(() => {
+          scrollRAF = null;
+          updateVisibleRange();
+        });
+      }
+
+      function updateVisibleRange() {
+        const scrollTop = scrollContainer.scrollTop;
+        const containerHeight = scrollContainer.clientHeight;
+
+        const startRow = Math.floor(scrollTop / ROW_HEIGHT_PX);
+        const endRow = Math.ceil((scrollTop + containerHeight) / ROW_HEIGHT_PX);
+
+        if (startRow === lastStartRow && endRow === lastEndRow && columns === lastColumns) {
+          return;
+        }
+
+        lastStartRow = startRow;
+        lastEndRow = endRow;
+        lastColumns = columns;
+
+        const bufferedStartIndex = Math.max(0, (startRow - BUFFER_ROWS) * columns);
+        const bufferedEndIndex = Math.min(TOTAL_CHECKBOXES, (endRow + BUFFER_ROWS) * columns);
+
+        const chunksToLoad = new Set();
+        for (let i = bufferedStartIndex; i < bufferedEndIndex; i += CHUNK_FETCH_SIZE) {
+          chunksToLoad.add(i);
+        }
+
+        const loadPromises = [];
+        for (const chunkStart of chunksToLoad) {
+          if (!cache.has(chunkStart)) {
+            loadPromises.push(loadChunk(chunkStart));
+          }
+        }
+
+        if (loadPromises.length > 0) {
+          Promise.all(loadPromises).then(() => {
+            renderCheckboxes(startRow, endRow);
+          });
+        } else {
+          renderCheckboxes(startRow, endRow);
+        }
+
+        const firstIndex = startRow * columns;
+        const lastIndex = Math.min((endRow + 1) * columns - 1, TOTAL_CHECKBOXES - 1);
+        positionText.textContent = `${firstIndex.toLocaleString()} - ${lastIndex.toLocaleString()}`;
+      }
+
+      // ============ Init ============
+      async function init() {
+        totalText.textContent = TOTAL_CHECKBOXES.toLocaleString();
+
+        try {
+          const counts = await fetchRoleCounts();
+          updateRoleCounts(counts);
+        } catch (e) {
+          console.error('Failed to fetch role counts:', e);
+        }
+
+        updateLayout();
+        lastStartRow = 0;
+        lastEndRow = Math.min(totalRows - 1, Math.ceil(scrollContainer.clientHeight / ROW_HEIGHT_PX));
+
+        loadChunk(0).then(() => {
+          initialDataLoaded = true;
+          renderCheckboxes(0, lastEndRow);
+          updatePositionText();
+        });
+
+        scrollContainer.addEventListener('scroll', onScroll, { passive: true });
+
+        window.addEventListener('resize', () => {
+          updateLayout();
+          updateVisibleRange();
+        });
+      }
+
+      function updatePositionText() {
+        const firstIndex = lastStartRow * columns;
+        const lastIndex = Math.min((lastEndRow + 1) * columns - 1, TOTAL_CHECKBOXES - 1);
+        positionText.textContent = `${firstIndex.toLocaleString()} - ${lastIndex.toLocaleString()}`;
+      }
+
+      function showLoading(visible) {
+        loading.classList.toggle('visible', visible);
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    </script>
+  </body>
+</html>
