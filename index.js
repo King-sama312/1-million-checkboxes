@@ -6,6 +6,8 @@ import { Server } from "socket.io";
 
 import { publisher, subscriber, redis } from "./redis-connection.js";
 
+import dotenv from "dotenv/config";
+
 const CHECKBOX_SIZE = 1000000;
 const CHECKBOX_STATE_KEY = "checkbox-state";
 const ROLE_COUNTS_KEY = "role-counts";
